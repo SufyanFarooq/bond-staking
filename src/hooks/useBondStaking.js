@@ -124,6 +124,12 @@ export const useBondStaking = (month = 1) => {
       return false;
     }
 
+    // Validate account address
+    if (!account || account === ethers.ZeroAddress) {
+      showToast('Invalid wallet address. Please reconnect your wallet.', 'error');
+      return false;
+    }
+
     // Validate amount
     if (!amount || parseFloat(amount) <= 0) {
       showToast('Please enter a valid amount', 'error');
@@ -148,6 +154,7 @@ export const useBondStaking = (month = 1) => {
       }
 
       showToast('Staking tokens...', 'info');
+      console.log('Staking tokens for account:', account, 'amount:', amountInWei.toString());
       const tx = await contractWithSigner.depositBondStakingMonth(account, amountInWei);
       
       showToast('Waiting for confirmation...', 'info');
@@ -252,23 +259,29 @@ export const useBondStaking = (month = 1) => {
     .filter(stake => !stake.unstake)
     .reduce((sum, stake) => sum + BigInt(stake.currentReward || '0'), BigInt(0));
 
-  // Initial fetch
+  // Fetch contract params on mount (only once)
   useEffect(() => {
-    fetchContractParams();
-  }, [fetchContractParams]);
+    if (contract) {
+      fetchContractParams();
+    }
+  }, [contract]); // Remove fetchContractParams dependency
 
+  // Fetch user data when account changes or refresh triggered
   useEffect(() => {
-    if (account) {
+    if (contract && account) {
       fetchStakeCount();
       fetchDownLinerReward();
     }
-  }, [account, fetchStakeCount, fetchDownLinerReward, refreshTrigger]);
+  }, [contract, account, refreshTrigger]); // Remove function dependencies
 
+  // Fetch stakes when stake count changes
   useEffect(() => {
-    if (stakeCount > 0) {
+    if (contract && account && stakeCount > 0) {
       fetchUserStakes();
+    } else if (stakeCount === 0) {
+      setUserStakes([]);
     }
-  }, [stakeCount, fetchUserStakes, refreshTrigger]);
+  }, [contract, account, stakeCount, refreshTrigger]); // Remove fetchUserStakes dependency
 
   // Auto-refresh every 30 seconds
   useEffect(() => {

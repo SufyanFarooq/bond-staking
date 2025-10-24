@@ -113,15 +113,15 @@ export const useTurbine = () => {
     }
   }, [contractWithSigner, isConnected, pendingClaimedAmount]);
 
-  // Initial fetch
+  // Initial fetch - remove function dependencies to prevent re-render loop
   useEffect(() => {
-    if (account) {
+    if (contract && account) {
       fetchTotalClaimed();
       fetchPendingClaimed();
       fetchTotalWithdraw();
       fetchWithdrawHistory();
     }
-  }, [account, fetchTotalClaimed, fetchPendingClaimed, fetchTotalWithdraw, fetchWithdrawHistory, refreshTrigger]);
+  }, [contract, account, refreshTrigger]); // Remove function dependencies
 
   // Auto-refresh every 30 seconds
   useEffect(() => {

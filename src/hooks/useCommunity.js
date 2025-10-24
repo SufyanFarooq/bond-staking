@@ -21,78 +21,6 @@ export const useCommunity = () => {
   const [loading, setLoading] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Fetch user details
-  const fetchUserDetails = useCallback(async () => {
-    if (!contract || !account) return;
-    try {
-      const details = await contract.userDetails(account);
-      
-      const userInfo = {
-        referrerAddress: details[0],
-        totalTeamMember: details[1].toString(),
-        directReferralsCount: details[2].toString(),
-        directReferrals: details[3].toString(),
-        registrationTime: details[4].toString(),
-        totalSelfDepositedAmount: details[5].toString(),
-        totalActiveSelfDepositedAmount: details[6].toString(),
-        totalTeamMemberDeposit: details[7].toString(),
-        titleLevel: details[8].toString(),
-        rankLevel: details[9].toString(),
-      };
-      
-      setUserDetails(userInfo);
-      
-      // Check if joined (referrerAddress will not be zero address if joined)
-      setHasJoined(userInfo.referrerAddress !== '0x0000000000000000000000000000000000000000');
-    } catch (error) {
-      console.error('Error fetching user details:', error);
-      setHasJoined(false);
-    }
-  }, [contract, account]);
-
-  // Fetch current rank
-  const fetchCurrentRank = useCallback(async () => {
-    if (!contract || !account) return;
-    try {
-      const rank = await contract.userCurrentRank(account);
-      setCurrentRank(Number(rank));
-    } catch (error) {
-      console.error('Error fetching current rank:', error);
-    }
-  }, [contract, account]);
-
-  // Fetch current title
-  const fetchCurrentTitle = useCallback(async () => {
-    if (!contract || !account) return;
-    try {
-      const title = await contract.userCurrentTitle(account);
-      setCurrentTitle(Number(title));
-    } catch (error) {
-      console.error('Error fetching current title:', error);
-    }
-  }, [contract, account]);
-
-  // Fetch rank reward
-  const fetchRankReward = useCallback(async () => {
-    if (!contract || !account) return;
-    try {
-      const reward = await contract.getCurrentRankReward(account);
-      setRankReward(reward.toString());
-    } catch (error) {
-      console.error('Error fetching rank reward:', error);
-    }
-  }, [contract, account]);
-
-  // Fetch title reward
-  const fetchTitleReward = useCallback(async () => {
-    if (!contract || !account) return;
-    try {
-      const reward = await contract.getCurrentTitleRewardOnTime(account);
-      setTitleReward(reward.toString());
-    } catch (error) {
-      console.error('Error fetching title reward:', error);
-    }
-  }, [contract, account]);
 
   // Join with referrer
   const join = useCallback(async (referrerAddress) => {
@@ -207,16 +135,65 @@ export const useCommunity = () => {
     return `${baseUrl}?ref=${account}`;
   }, [account]);
 
+  // Fetch all data together
+  const fetchAllData = useCallback(async () => {
+    if (!contract || !account) return;
+    
+    try {
+      // First fetch user details to check if joined
+      const details = await contract.userDetails(account);
+      
+      const userInfo = {
+        referrerAddress: details[0],
+        totalTeamMember: details[1].toString(),
+        directReferralsCount: details[2].toString(),
+        directReferrals: details[3].toString(),
+        registrationTime: details[4].toString(),
+        totalSelfDepositedAmount: details[5].toString(),
+        totalActiveSelfDepositedAmount: details[6].toString(),
+        totalTeamMemberDeposit: details[7].toString(),
+        titleLevel: details[8].toString(),
+        rankLevel: details[9].toString(),
+      };
+      
+      setUserDetails(userInfo);
+      
+      // Check if joined
+      const joined = userInfo.referrerAddress !== '0x0000000000000000000000000000000000000000';
+      setHasJoined(joined);
+      
+      // Only fetch other data if user has joined
+      if (joined) {
+        const [rank, title, rankRewardData, titleRewardData] = await Promise.all([
+          contract.userCurrentRank(account),
+          contract.userCurrentTitle(account),
+          contract.getCurrentRankReward(account),
+          contract.getCurrentTitleRewardOnTime(account)
+        ]);
+        
+        setCurrentRank(Number(rank));
+        setCurrentTitle(Number(title));
+        setRankReward(rankRewardData.toString());
+        setTitleReward(titleRewardData.toString());
+      } else {
+        // Reset data if not joined
+        setCurrentRank(0);
+        setCurrentTitle(0);
+        setRankReward('0');
+        setTitleReward('0');
+      }
+    } catch (error) {
+      console.error('Error fetching community data:', error);
+      setHasJoined(false);
+    }
+  }, [contract, account]);
+
   // Initial fetch
   useEffect(() => {
-    if (account) {
-      fetchUserDetails();
-      fetchCurrentRank();
-      fetchCurrentTitle();
-      fetchRankReward();
-      fetchTitleReward();
+    if (account && contract) {
+      fetchAllData();
     }
-  }, [account, fetchUserDetails, fetchCurrentRank, fetchCurrentTitle, fetchRankReward, fetchTitleReward, refreshTrigger]);
+  }, [account, contract, refreshTrigger, fetchAllData]);
 
   // Auto-refresh every 30 seconds
   useEffect(() => {
